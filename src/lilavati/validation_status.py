@@ -174,7 +174,8 @@ ENGINES: tuple[Engine, ...] = (
            readme_row="Bi-temporal DuckDB store"),
     Engine("forensics", "Beneish M-score, Altman Z-score", "Filings & agents", "agents/forensics.py",
            "reference-checked", "validation/forensics.md", ("compute_forensic_beneish_m_score",),
-           open_items="Beneish flags fast growers; four Beneish indices fall back to 1.0 silently"),
+           open_items="Beneish flags fast growers; four Beneish indices are set to 1.0 when undefined "
+                      "(each is named in neutralised_indices)"),
     Engine("committee", "Rule-based investment committee", "Filings & agents", "agents/committee.py",
            "rule-based", "validation/forensics.md", ("evaluate_investment_committee_memo",)),
     Engine("sec_xbrl", "SEC XBRL filing-anchored extraction and three-statement model", "Filings & agents",
