@@ -81,6 +81,7 @@ def test_bond_analytics_whole_period_maturity_not_rounded() -> None:
     result = FixedIncomeEngine.analyze_bond(
         face_value=100.0, coupon_rate=0.05, ytm=0.06, years_to_maturity=1.0, frequency=2
     )
+    # Two semiannual coupons of 2.5 at 3% per period: 2.5/1.03 + 102.5/1.03**2
     assert result.clean_price == pytest.approx(99.04326515222924, rel=1e-12)
 
 
