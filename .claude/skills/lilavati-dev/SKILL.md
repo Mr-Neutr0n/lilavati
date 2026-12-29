@@ -58,11 +58,17 @@ right and every claim being true. These rules come from real bugs found in this 
   returned points with 10–90% equation error because convergence was never checked. For CVXPY,
   check `problem.status == cp.OPTIMAL`: Black-Litterman returned equal weights when the solve failed.
   Name the solver (`solver=cp.CLARABEL`): left to choose, CVXPY picks among whatever is installed.
+  Where an equation can have several roots, do not return whichever one the search meets: XIRR on cash
+  flows that change sign twice has two rates (10% and 20% for −100, 230, −132), and a spreadsheet iterating
+  from a guess reports one. Prove uniqueness where a rule gives it (Descartes' rule of signs), otherwise
+  scan, and raise naming every root found unless the caller brackets one (`core/corporate_finance.py`).
 - **Cite the libraries you rely on** in `docs/validation/libraries.md` (method, check, licence, citation
   confirmed against the publisher or the project's citing page; versions from `uv.lock`).
 - **Never return a placeholder that looks computed.** If a search or solver finds nothing, raise.
   Do not fill result fields with defaults: the fractional-d search returned `optimal_d=1.0,
   adf_p_value=1.0` and the undifferenced input as if they were results.
+  A neutral fallback inside a score counts: the Beneish M-score set GMI, AQI, DEPI and LVGI to 1.0 when
+  undefined and said nothing; it now names them (`neutralised_indices`) next to the score.
 - **A limit or failure must not look like success.** When a loop stops at a limit, report it
   (`AgentOutput.completed = False`). `max_reflection_iterations` once also capped tool rounds,
   so a 3-step tool plan returned an empty answer with `smt_invariants_verified=True`.
@@ -82,10 +88,14 @@ right and every claim being true. These rules come from real bugs found in this 
   595,000. The statement graph added the balance-sheet gap to equity (an opening cash of 1e9 "balanced"
   with a plug of 999,999,974), which also hid that its operating cash flow left out the working-capital
   changes it reported. Grep for checks fed by their own derivation before trusting a `True`.
+- **A cutoff belongs to its case.** The benchmark's TPI checked every fact against the latest cutoff of all
+  cases, so a fact filed after its own case's cutoff passed. When a check aggregates cases, carry each item's
+  own limit with it, and test an item that fails its own limit but passes another case's.
 - **Copy an object's whole state, not a re-listed subset of its arguments.** The scenario tree rebuilt
   each branch from eleven named constructor arguments and dropped receivable and payable days, so every
   branch silently used the defaults (45 and 30). Clone with a method that carries every field
-  (`StatementGraph.with_drivers`) and test that a non-default field survives the copy.
+  (`StatementGraph.with_drivers`) and test that a non-default field survives the copy. A store is a copy too:
+  the bi-temporal store kept a value but not its scale, so 100 in millions came back as 100.
 - **A subtotal made of several lines is their sum, not the first line found.** The Ind AS map took
   "first key present" for cost of goods sold (Schedule III shows materials consumed, purchases of
   stock-in-trade and change in inventories) and for tax (current only, no deferred). Map each
@@ -107,7 +117,8 @@ right and every claim being true. These rules come from real bugs found in this 
   float result crosses it (`tests/test_beneish.py`, `tests/reference/test_forensics_reference.py`).
 - **NaN passes every comparison check.** `nan > -1.78` is false, so a NaN Beneish input reported "LOW
   RISK"; `revenue <= 0` is false for NaN, so a NaN revenue returned a carbon-stress result. Check
-  `math.isfinite` on every input first, then signs, and name the input in the error.
+  `math.isfinite` on every input first, then signs, and name the input in the error. A tolerance can be NaN too: the causality check's rtol × max(|a|, |b|) was NaN when one side was
+  NaN, so a value that appeared only with future data passed; use `np.fmax` (ignores NaN) and test it.
 - **An undefined ratio is `None`, not 0.0 or infinity.** The carbon stress reported a 0.0 EBIT decline for
   zero EBIT (while the cost took it below zero) and an infinite coverage for zero interest (JSON cannot
   carry it; the MCP layer sent null while Python returned inf).
@@ -125,10 +136,28 @@ right and every claim being true. These rules come from real bugs found in this 
   uses p for the ARCH order, the opposite of Bollerslev's GARCH(p, q); passing them through and
   reading results with `.get(name, 0.0)` made GARCH(1,2) silently return α₂ = 0. Read results by
   key without defaults so a mismatch raises.
+- **Pass a library's small-sample convention explicitly and say which one it is.** statsmodels' HAC standard errors
+  leave out the n / (n − k) factor by default and Stata's `newey` includes it (0.0667 against 0.0691 on Stata's
+  30-observation example); neither is a bug, but an unstated one looks like an error.
+- **Test for a singular case directly, not by its symptoms.** A leverage of 1 is computed as 1 − 1e-16, so HC3's
+  0/0 came out as a finite number and an `isfinite` check passed it. Check 1 − h against a tolerance. The same
+  zero residual made HC1 reject "no timing" in 43% of samples with a single down month (Henriksson-Merton).
 - **Use the exact formula, not a shortcut**, and test derived quantities on a simulated process
   where they differ: OU half-life is −ln2/ln φ, not ln2/(1−φ) (27% high at φ = e^−0.5).
 - **Use published coefficients exactly** and cite them (the Beneish TATA/LVGI coefficients were
   wrong, including a sign). A test should pin the constant (e.g. all indices = 1 ⇒ known value).
+- **A published worked example is a reference to recompute, not to match.** The OTS handbook's DSCR example
+  prints 1.19 for 624,600 / 528,606 (1.1816) and prices a rate reset as 30 new years on the original
+  principal. Reproduce every printed figure; where one disagrees, show the exact arithmetic, record it as the
+  source's slip or simplification on the validation page, and never tune the engine to match it. CPA
+  Ireland's variance article computes a 54,000 market size variance and its conclusion calls it 10,000.
+  A printed formula can be the slip: Henriksson and Merton's variance (10b) has n₁ for n; read literally it
+  reproduces none of their own normal-approximation table, so let the paper's tables decide between readings.
+- **Exact arithmetic belongs in the reference test unless the input size is bounded.** The market-timing test
+  first summed hypergeometric tails in exact integers; on a 400,000-period sample C(400000, 200000) has about
+  120,000 digits and the test ran for minutes. The engine uses SciPy's distribution (log space); the test sums
+  the tails exactly on moderate sizes; where the engine must be exact (a critical value at a boundary), cap the
+  size and say so in the error (`MAX_EXACT_OBS`). The same holds for exact HC2/HC3 references: keep them small.
 - **Assert the reason, not just the outcome.** `assert "REJECTED" in result.pm_decision` passed for a
   firm meant to show manipulation, but it was rejected because its cash flow statement did not
   reconcile. Assert the specific verdict (`startswith("REJECT: manipulation")`) and the inputs'
@@ -210,6 +239,11 @@ Describe this accurately; never write "proven", "formally guaranteed", "audited"
   The papers carried a non-existent "FinBench" (arXiv:2311.12345, a placeholder id), a citation to a fictional
   "Līlāvatī Benchmark Consortium", wrong years (Toolformer, ReAct) and a wrong author list (TAT-QA). Never cite a
   source you have not looked up; if a detail (e.g. page range) cannot be confirmed, give the DOI instead.
+- **A source we cannot read goes on the hand-download list.** Paywalls, captchas and bot protection are not
+  worked around, and unofficial copies are not used: record the source, where it is and what it unblocks in
+  TODO.md ("Papers and files to download by hand"), mark the item `*Blocked*`, and use the file only once the
+  maintainer puts it in `data/raw/`. An official open scan is fine (Henriksson and Merton 1981 from MIT
+  Libraries' Internet Archive copy, when MIT DSpace showed a captcha).
 - **Totals quoted from a table must be recomputed from the results file**, not carried over from an
   earlier run: the SEC pilot was quoted as "64 of 64" in four places while its table and
   `results/connectors/sec_filings_pilot.json` said 71 of 71. A page that says it is "generated" or
@@ -222,7 +256,8 @@ Describe this accurately; never write "proven", "formally guaranteed", "audited"
   error measured is the engine's rounding alone), run seeded random cases of realistic size, compare
   verdicts too, and give the test file a `__main__` that prints the worst errors the page quotes
   (`tests/reference/test_sustainability_reference.py`). Scale errors by the operands where the inputs
-  cancel (EBIT − cost near zero). Check the test fails on a mutated engine (an old coefficient). This
+  cancel (EBIT − cost near zero), and by the size of what is summed, not by the inputs: at a rate of −49%
+  XNPV's discounted flows are 1e7 times its inputs, so an error scaled by the inputs looked like 1e-8. Check the test fails on a mutated engine (an old coefficient). This
   found a cancellation: (EBIT − (EBIT − cost)) / |EBIT| had 4.3e-13 relative error, cost / |EBIT| 2.9e-16.
 - Benchmark results: report provider failures (429/503/timeouts/empty replies) separately from
   wrong answers; include a content-free baseline; publish raw outputs in `results/`.
@@ -264,12 +299,21 @@ Describe this accurately; never write "proven", "formally guaranteed", "audited"
 - **External services need real contacts, supplied by the user.** SEC EDGAR requires a contact in the User-Agent;
   never invent one (`admin@lilavati.ai` was) and never use the maintainer's email without asking; read it from
   `LILAVATI_SEC_USER_AGENT`.
+- **A score within tolerance does not show the inputs were read right.** On all four generated bond
+  cases, semiannual coupons move the price by 0.07% to 0.41%, inside the 0.5% tolerance, so a reply that
+  passed `frequency=2` for an annual bond scores as right. Review tool arguments against the case's
+  inputs (`bench/review.py`), and pick tolerances that separate the conventions a case tests (benchmark v2).
 - **Read the prompt before blaming the model.** Prompt v2 defined `bond_price` as "price of the 5-year
   bond" for generated 2-10-year bonds; gpt-oss-120b priced a 10-year bond as 5-year and was scored
   wrong. Bump `llm_eval.PROMPT_VERSION` whenever the model-visible text changes, and never mix versions.
 - **Tool-arm results measure dispatch, not engines.** Expected values come from the engines the tools
   call; say so wherever tool-arm accuracy is reported. A provider rejecting a malformed tool call
   (Groq HTTP 400 `tool_use_failed`) is `model_error`, not a provider failure.
+- **A tool description states every sign convention and unit a model must supply.** The benchmark's
+  `reconcile_cash_flow` said only "opening cash + CFO + CFI + CFF equals closing cash"; Qwen3.8 27B passed
+  investing and financing outflows as positive numbers in all four accounting cases, got "does not
+  reconcile" and repeated the identical call to the round limit. Read the stored `tool_calls` arguments
+  against the case inputs before naming a cause for a tool loop; the vega unit miss had the same root.
 - Answer parsers must handle inline reasoning: strip `<think>...</think>` before extracting JSON.
   A greedy first-`{`-to-last-`}` match failed on braces inside `qwen3.6-27b` reasoning. After a
   parser fix, re-score stored replies (`--rescore`) instead of calling the model again.
@@ -454,14 +498,20 @@ paper covers cases, tracks, metrics, runs, results and error analysis.
 
 | Area | Module | Notes |
 | :--- | :--- | :--- |
-| Provenance / bi-temporal | `core/provenance.py`, `core/temporal.py` | `CitationRef`, `SourcedValue`, `SourceStore` + `ProvenanceGate(store)` (citation resolution), DuckDB as-of queries |
+| Provenance / bi-temporal | `core/provenance.py`, `core/temporal.py` | `CitationRef`, `SourcedValue`, `SourceStore` + `ProvenanceGate(store)` (citation resolution), DuckDB as-of queries, `vintages`, `detect_look_ahead` (values used against stored vintages; the store once dropped the scale) |
 | Invariants | `core/invariants.py` | Z3 identity checks; covenant arithmetic |
+| Journal | `core/journal.py` | entries checked (balanced, known accounts, one side per line), trial balance with abnormal balances, reported trial balance compared; exact decimals; reference: hand-calculated example + exact arithmetic (no published example: OpenStax is CC BY-NC-SA) |
 | Statement graph | `core/graph.py` | one-year projection from an opening balance sheet (must balance), no plug; `with_drivers` for scenario copies; checked against an independent double-entry ledger (`tests/reference/test_statement_graph_reference.py`), not a published example; depreciation assumed inside COGS/SG&A |
 | Fixed income | `core/fixed_income.py`, `core/daycount.py` | bonds (price, durations, convexity, DV01), Nelson-Siegel, Merton; day counts (QuantLib's rules, 7 conventions) and compounding conversions |
 | Derivatives | `core/derivatives.py` | BSM + Greeks, CRR, implied vol, SABR (Hagan 2002), butterfly check |
 | Econometrics | `core/econometrics.py` | ADF, Engle-Granger + OU half-life, GARCH(p,q) (audited) |
-| Financial ML | `core/financial_ml.py`, `core/backtest_overfitting.py` | fractional differencing, d* search, triple barrier (audited); DSR, PSR, PBO (reference-checked); purged K-fold and CPCV (tested against definitions only) |
+| Market timing | `core/market_timing.py` | Treynor-Mazuy and Henriksson-Merton regressions (statsmodels OLS, HC1 default) and the nonparametric test (hypergeometric, SciPy; exact critical values up to 5,000 periods); all 27 critical values of Henriksson-Merton (1981) Tables II.1-II.3; Treynor-Mazuy (1966) not read |
+| Regression | `core/regression.py` | OLS with HC0-HC3 and Newey-West errors (`fit_ols`, shared with market timing) and diagnostics; Stata's stored results (macro data) and manual examples (`data/raw/stata/`, by hash, skipped without) |
+| Financial ML | `core/financial_ml.py`, `core/backtest_overfitting.py`, `core/backtest_timing.py` | fractional differencing, d* search, triple barrier (audited); DSR, PSR, PBO (reference-checked); purged K-fold and CPCV (tested against definitions only); walk-forward splits (equal to scikit-learn's TimeSeriesSplit for one-bar labels), signal causality check, lagged returns |
 | Execution / portfolio | `core/execution.py` | LOB snapshot (Cont-Kukanov-Stoikov OFI, weighted mid), Almgren-Chriss, Black-Litterman (Idzorek 2004), HRP (López de Prado 2016 Exhibit 7): all reference-checked; reference tests in `tests/reference/test_portfolio_reference.py`, `test_order_book_reference.py`; PyPortfolioOpt test-only |
+| Market risk | `core/risk.py` | historical, normal, lognormal and Monte Carlo VaR and ES; Monte Carlo options (antithetic, control variate) against Black-Scholes; Basel 1996 traffic light against its Tables 1 and 2 |
+| Corporate finance | `core/corporate_finance.py` | loan payments, DSCR (exact minimum), debt yield, LLCR against the OTS 2009 worked example and exact schedules; XNPV and XIRR on dated cash flows (Actual/365 Fixed by default, as Excel), bracketed Brent search with a residual check, Descartes' rule for uniqueness; against Excel's documented examples, 60-digit `decimal` and `np.roots` |
+| Sales variances | `core/variances.py` | price, volume, mix, quantity, market share and size in exact rationals (sum with no residue); CPA Ireland (Currie 2024) worked example |
 | Sustainability | `core/sustainability.py` | WACI, carbon-tax stress, SLB step-up |
 | Forensics | `agents/forensics.py` | Beneish (1999), Altman (1968) |
 | Agents | `agents/`, `runtime/`, `framework/` | extraction with repair, research dossier, rule-based committee, search, scenario tree; what each does: `docs/agents.md`; workflows: `docs/agent-workflows.md` |
@@ -469,7 +519,7 @@ paper covers cases, tracks, metrics, runs, results and error analysis.
 | Filing connectors | `connectors/sec_filing.py`, `connectors/edgar.py`, `connectors/pdf_10k.py`, `connectors/india_filings.py`, `connectors/nse_integrated_filing.py` | filing-anchored XBRL (`extract_filing`, `fetch_filing_extraction`, MCP `get_filing_figures`); `EdgarClient` (contact from `LILAVATI_SEC_USER_AGENT`, `resolve_cik(online=True)`); three-statement model `statement_model_from_filing` (reported / `derived` / `not_reported`, raises on missing required items); Ind AS crosswalk and NSE's Integrated Filing page reader (user-supplied page, pilot on one filing); validation `docs/validation/connectors.md` |
 | Workflow | `.claude/skills/lilavati-daily/`, `scripts/next_goal.py`, `scripts/check_all.py`, `scripts/check_papers_current.py` | one goal per day; `*Blocked: <reason>.*` and `*Due: YYYY-MM-DD*` markers in TODO.md (a test checks blocked items are marked) |
 | Integrations | `examples/integrations/` | LangGraph, ADK, A2A examples; `--check` verifies answers quote tool outputs; `adk` extra |
-| Benchmark | `bench/` | golden cases, seeded generator (`case_content_hash`, `legacy_case_id`), runner, evaluators. `lilavati-bench run` only runs the reference solver (`--model` is a label) |
+| Benchmark | `bench/` | golden cases, seeded generator (`case_content_hash`, `legacy_case_id`), runner, evaluators. `lilavati-bench run` only runs the reference solver (`--model` is a label). `bench/review.py`: reviews stored replies (faults with evidence, corrected working; T1 and T2 tracks), `scripts/review_replies.py`, Tutorial 12 |
 | LLM evaluation | `bench/llm_eval.py`, `bench/tool_eval.py`, `bench/analysis.py` | prompts (`PROMPT_VERSION`), parsing, outcome classes; tool arm with grounding; summaries, bootstrap CIs, paired differences. Scripts: `run_llm_baseline.py`, `run_tool_baseline.py`, `build_results_manifest.py`, `analyse_results.py` |
 | Tutorials and course | `docs/tutorials/`, `docs/course/index.md` | one tutorial per user-facing feature; user skill `.claude/skills/lilavati-bench/` |
 
@@ -564,3 +614,26 @@ Keep rules short and concrete. Remove rules that no longer apply. Add an entry b
 - 2026-12-10: `core/daycount.py` in the repo map. Where a transcendental function is involved, the exact
   reference is `decimal` at 60 digits (it has `exp`, `ln`, `sqrt`); it showed QuantLib's own compounding
   error (2e-10 relative) is larger than ours (3e-15), so a library cross-check states whose error it is.
+- 2026-12-11: Rule that tool descriptions state sign conventions (Qwen3.8 27B's cash-reconciliation loops,
+  found while revising the QRD paper's section 6.2).
+- 2026-12-18: `bench/review.py` in the repo map (answer review, Tutorial 12); rule that a score within
+  tolerance does not show inputs were read right (semiannual coupons inside the 0.5% bond tolerance).
+- 2026-12-18: `core/journal.py` in the repo map. Check a source's licence before copying a worked example
+  into tests: OpenStax's Printing Plus example is CC BY-NC-SA 4.0 and its page excludes AI ingestion, so the
+  journal checker uses a hand-calculated example of our own and exact arithmetic instead.
+- 2026-12-19: `core/risk.py` in the repo map. A Monte Carlo result is checked by its standard error and by
+  the coverage of its intervals (191 of 200 at 95%), not by a fixed tolerance; a regulator's table is read
+  from the primary PDF (the Basel 1996 tables), never from memory.
+- 2026-12-19: `core/corporate_finance.py` (XNPV, XIRR) in the repo map; the several-roots rule under solver
+  output, and error scaled by the size of the discounted terms.
+- 2026-12-22: debt service in `core/corporate_finance.py` (repo map); rule that a published worked example is
+  recomputed, not matched (two OTS handbook figures are the source's slips).
+- 2026-12-22: `core/variances.py` (sales variances) in the repo map; the CPA Ireland slip added to the
+  worked-example rule. A tutorial uses its own figures where a source's licence is unclear.
+- 2026-12-24: neutral fallbacks inside a score are placeholders too (Beneish `neutralised_indices`).
+- 2026-12-25: `core/market_timing.py` in the repo map; a printed formula can be the source's slip (the paper's
+  tables decide); exact arithmetic in an engine only for bounded sizes.
+- 2026-12-25: a cutoff belongs to its case (benchmark TPI used the latest cutoff of all cases); `detect_look_ahead` and the store's scale fix in the repo map; the copy-whole-state rule applies to stores too.
+- 2026-12-25: `core/backtest_timing.py` in the repo map; a NaN tolerance hides a change (causality check).
+- 2026-12-25: hand-download list for sources we cannot read; `docs/timing.md` summarises the timing tests.
+- 2026-12-29: `core/regression.py` in the repo map; rules on stating a library's small-sample convention and on testing a singular case directly (HC3 at leverage 1). A fixed item's note can survive in `validation_status.py` (Beneish "silently"): grep it when closing an item, since every MCP result carries it.

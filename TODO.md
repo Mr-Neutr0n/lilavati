@@ -173,11 +173,14 @@ Do not tag, publish or announce until every item below is true; then ask the mai
       a limit pushed across it by float rounding (WACI, covenant coverage, Beneish cut-off, Altman zone edge),
       NaN, infinite and negative inputs accepted (a NaN Beneish input reported "LOW RISK"), Beneish zero
       denominators, 0.0 and infinity reported for undefined ratios, and cancellation in the EBIT decline.
-- [ ] Beneish: four indices fall back to 1.0 (neutral) without saying so: GMI when this year's gross margin
-      is zero, AQI when last year's denominator 1 − (CA + PP&E)/TA is zero, DEPI when this year's
-      depreciation is zero, LVGI when last year's leverage is zero. Report which indices were neutralised
-      (a field next to the score, and in the MCP result), and check what Beneish (1999) does with such firms
-      before choosing between neutralising and refusing (`docs/validation/forensics.md`).
+- [ ] Beneish: four indices fall back to 1.0 (neutral) when their ratio is undefined (GMI when this year's
+      gross margin is zero, AQI when last year's denominator 1 − (CA + PP&E)/TA is zero, DEPI when this
+      year's depreciation is zero, LVGI when last year's leverage is zero).
+    - [x] Slice 1 (2026-12-24): reported in `neutralised_indices` (with the reason), the risk assessment and
+          the MCP result.
+    - [ ] Slice 2: check what Beneish (1999) does with such firms before choosing between neutralising and
+          refusing (`docs/validation/forensics.md`). *Blocked: the paper (Financial Analysts Journal 55(5),
+          doi:10.2469/faj.v55.n5.2296) is members-only at CFA Institute; needs a copy from the maintainer.*
 - [ ] MCP tool descriptions with one or two worked examples and explicit units, for the tools with many or
       nested inputs (Greeks, bonds, Black-Litterman, covenant paths). The QRD paper traced a vega error to a
       description that did not state the unit of the nested Greeks.
@@ -196,8 +199,11 @@ Do not tag, publish or announce until every item below is true; then ask the mai
     - [ ] Day counts and rate conversions as MCP tools (`compute_year_fraction`, `convert_interest_rate`),
           so an agent names the convention and the tool counts. Changes the tool count (32) that the QRD
           paper quotes: after the paper is submitted, or update the paper with it.
-    - [ ] XNPV and XIRR: bracketed root finding with a residual check, and a warning when the cash flows
-          change sign more than once.
+    - [x] XNPV and XIRR (2026-12-19): `core/corporate_finance.py`, bracketed Brent search with a residual
+          check; unique when the flows change sign once (Descartes), otherwise every rate found is named and
+          the function raises unless a bracket picks one (instead of a warning). Excel's documented examples,
+          60-digit `decimal`, `np.roots`; Tutorial 14; `docs/validation/corporate_finance.md`. Open: an MCP
+          tool (changes the tool count), periodic NPV/IRR and modified IRR.
     - [ ] WACC, FCFF and FCFE, terminal value and the enterprise-to-equity bridge, against textbook worked
           problems (choose and cite them first).
     - [ ] A ratio engine whose outputs carry their inputs' citations (margins, DuPont, working-capital days,
@@ -269,6 +275,104 @@ Do not tag, publish or announce until every item below is true; then ask the mai
 - [ ] Larger evidence base, real-document, look-ahead and multi-step tracks (7.13c, 7.14–7.16).
 - [ ] Scheduled live-model CI job (7.21b); live Anthropic tool-calling run (7.22). *Blocked: needs a CI secret and an Anthropic API key.*
 
+## Reviewing model answers like a practitioner (2026-12-17)
+
+Public job descriptions for paid "AI trainer" roles in finance and accounting (quantitative analyst,
+accountant, credit analyst, auditor, actuary, investment banker, FP&A, economist, tax; read 2026-12-17)
+all describe one loop: write prompts that probe the model, review its answers for flawed derivations,
+misused models, misread data, misapplied standards and entries that do not reconcile, then write the
+correct analysis with the working shown. Līlāvatī covers the first and third steps for its engines (bench
+cases; every number from a tool). These items add the review step and the topics the roles test that we
+lack. Our tutorials and cases use our own wording, not the job pages'.
+
+- [x] Review workflow, slice 1 (2026-12-18): `lilavati.bench.review` (`review_record`, `review_results`)
+      for the accounting-identity (T1) and bond (T2) tracks, on stored records (no API key); finding classes
+      no answer, missing key, wrong value, misread input (tool argument against the case's input),
+      changed after the tool; notes for transcription, repeated calls, rejected calls and "consistent
+      with" probes (named misreadings, never a cause); the corrected analysis with each tool call.
+      `scripts/review_replies.py`, Tutorial 12, `tests/test_review.py` (planted faults; four mutations
+      of the reviewer caught). On the 92 stored replies: 28 with faults; answer faults exactly where the
+      stored score is below 1; Qwen3.8 27B's four tool-arm T1 runs passed CFI and CFF as positive numbers
+      in 8 identical calls each; the probes match 4 of the 6 wrong bond prices (3 are a par price of 100).
+- [ ] Review workflow, slice 2: a model extracts inputs, method and intermediate values from a free-text
+      answer (extraction only, no arithmetic), then slice 1 checks them; quotes checked against the reply
+      text. *Blocked: needs API budget for the evaluation runs.*
+- [ ] Review workflow, slice 3: options track (Greeks units, vega per vol point) and an MCP tool
+      `review_answer`. The tool changes the tool count the QRD paper quotes: after submission.
+- [ ] Rubric with two parts: what code checks (numbers, identities, conventions) is scored by code;
+      judgement (assumptions, explanation) is recorded for a human grader, separately. Unblocks the
+      deferred education/conceptual-competency track once graders exist.
+- [x] Journal-entry checker (accountant roles, 2026-12-18): `core/journal.py`: entries checked (balanced,
+      at least two lines, known accounts, one side per line, valid amounts), trial balance with abnormal
+      balances and the accounting-equation groups, a reported trial balance compared account by account;
+      exact decimals. Checked against a hand-calculated month and exact rational arithmetic on 40 random
+      journals; Tutorial 12 Step 6; `docs/validation/journal.md`. The OpenStax example is not used (CC
+      BY-NC-SA 4.0, no AI ingestion). Separate from the ledger in `test_statement_graph_reference.py`.
+      Open: tie the trial balance to the statement identities with `diagnose_identities` when a model
+      reports statements; an MCP tool (changes the tool count).
+- [x] Value at risk and expected shortfall (quant roles, 2026-12-19): `core/risk.py`, historical, normal,
+      lognormal and Monte Carlo VaR and ES; Monte Carlo option prices with antithetic and control variates
+      checked against Black-Scholes; Basel (1996) traffic light against Tables 1 and 2 as printed (read from
+      bis.org); Tutorial 13; `docs/validation/risk.md`. Open: covariance VaR for several positions, Kupiec and
+      Christoffersen tests (read the papers first), an MCP tool (changes the tool count).
+- [ ] Deal arithmetic (investment banking, PE, equity research), after XNPV/XIRR and WACC/FCFF above:
+      accretion and dilution with the financing stated, and sources equal uses as a Z3 identity.
+      Reference: a cited worked example.
+- [x] Debt service coverage ratio with the cash flow available for debt service stated (credit roles,
+      2026-12-22): loan payments and balances, DSCR against a minimum (exact), debt yield, breakeven ratio and
+      LLCR in `core/corporate_finance.py`; OTS Examination Handbook 210 Appendix A (2009) worked example, OCC
+      (2022) and SAMA (2020) definitions, exact amortisation schedules; two OTS figures are the source's slips;
+      Tutorial 14 Step 5. Open: interest-only, balloon and sculpted repayment; PLCR; an MCP tool (changes the
+      tool count); CDS hazard rates stay in the README's planned list (QuantLib as reference).
+- [ ] Audit roles: Benford first-digit and first-two-digit tests in the forensics engine, and monetary-unit
+      sampling sample sizes (verify Nigrini and the AICPA sampling tables before citing). Materiality stays
+      a judgement for the rubric's human part.
+- [x] Variance bridge (FP&A, 2026-12-22): `core/variances.py`, price, volume, mix, quantity, market share and
+      market size variances summing exactly; CPA Ireland's worked example (Currie 2024) and the definitions in
+      exact arithmetic; Tutorial 12 Step 7; `docs/validation/variances.md`. Open: cost variances (materials,
+      labour, overheads, mix and yield), planning and operational variances, an MCP tool.
+- [ ] Chain-ladder reserving (actuary roles): development factors and Mack's standard error on the
+      Taylor-Ashe triangle (verify Mack 1993 before citing; the `chainladder` package as a test-only
+      cross-check needs a dependency decision).
+- [x] Regression diagnostics for the economist roles (2026-12-29): `core/regression.py`, OLS with HC0-HC3 and
+      Newey-West standard errors (statsmodels) reported with their assumptions, Durbin-Watson, Breusch-Godfrey,
+      Breusch-Pagan and VIF; Stata's printed results and exact arithmetic; Tutorial 15;
+      `docs/validation/regression.md`. The market-timing regressions take `cov_type="HAC"`. Open: lag-selection
+      rules and fixed-b critical values (read the papers first), clustered errors, an MCP tool (changes the tool
+      count). Local projections (below) can now use the HAC errors.
+- Not adopted: tax treatment. The roles' main failure is citing outdated code sections; checking it needs
+  versioned statute text per jurisdiction, which we cannot test against a reference.
+
+## Timing tests (brainstormed with the maintainer, 2026-12-25)
+
+"Timing" covers five separate questions. They are built one after another, in this order, one pull request
+each, with a primary source read before any formula is coded.
+
+- [x] 1. Market-timing tests of a fund's returns (2026-12-25): `core/market_timing.py`, Treynor-Mazuy and
+      Henriksson-Merton regressions (HC1 default) and the Henriksson-Merton nonparametric test with exact
+      critical values; all 27 critical values of Henriksson and Merton's (1981) Tables II.1-II.3, exact OLS
+      and HC0-HC3, simulated timers (eqs. 22-24); Tutorial 09 Step 8; `docs/validation/market_timing.md`.
+      Open: Treynor and Mazuy (1966) not read (HBR archive closed); an MCP tool; multi-factor and conditional versions.
+- [~] 2. Point-in-time and look-ahead. Done 2026-12-25: `BiTemporalWarehouse.vintages` and
+      `detect_look_ahead` (values used checked against stored vintages: known, superseded, later vintage, not
+      yet filed, unmatched), the store now keeps scale and filing type (it dropped them), and the benchmark TPI
+      checks each fact against its own case's cutoff (it used the latest of all cases); Tutorial 09 Step 9;
+      `docs/validation/temporal.md`. The gate already compared filing dates, not period ends. Open: value-based
+      TPI in the benchmark with the poisoned-corpus track (7.15; needs cases with vintages and model runs);
+      a run with no citations reports TPI 1.0; real vintages (SEC amendments, ALFRED).
+- [~] 3. Backtest timing. Done 2026-12-25: `core/backtest_timing.py`, walk-forward splits (expanding or
+      rolling, gap, purged labels; equal to scikit-learn's TimeSeriesSplit on 135 settings), a causality check
+      (recompute on data cut at bar t; centred means, full-sample z-scores and backward shifts caught) and
+      returns lagged one bar (same-bar fills refused unless asked); Tutorial 09 Step 10. Open: purged K-fold and
+      CPCV against López de Prado's code or skfolio (licence and a test-only dependency to ask about).
+- [ ] 4. Latency: `scripts/benchmark_latency.py` measured in CI or recorded in the results manifest, with a
+      regression guard; numbers quoted only from a stored run. *Blocked: changes CI or the results evidence; needs the maintainer's
+      decision (a CI job, or a stored run in `results/` with its manifest entry).*
+- [ ] 5. Event studies: abnormal and cumulative abnormal returns around an event date (market model,
+      estimation and event windows), with the test statistics of a cited source (read it first). *Blocked: needs a source we may read: MacKinlay (1997, JEL) is AEA
+      members-only and SSRN (Kothari and Warner, abstract 608601) refuses automated access; a copy the maintainer
+      downloads by hand into `data/raw/` would do.*
+
 ## Phase 9 (months 1–3): contracts and evidence
 
 - [ ] `VerifiedResult` contract on top of `SourcedValue`; adopt it in all MCP servers. Typed quantities:
@@ -311,6 +415,9 @@ Do not tag, publish or announce until every item below is true; then ask the mai
       at once, with one role server, and with the example-bearing descriptions; record tokens and tool
       rounds. Measure this before building any code-execution surface. *Blocked: needs API budget (Groq runs).*
 - [ ] Benchmark v2: all 7 tracks generated, 20+ cases per track, 3+ samples per model, private seed.
+      Tighten the bond tolerance (0.5% now): on all four generated v3 bond cases, semiannual coupons move
+      the price by 0.07% to 0.41%, so a reply with the wrong coupon frequency scores as right (Tutorial 12,
+      Step 5). The tolerance is part of each case's hash, so this needs new cases, not an edit.
       *Blocked: the bigger benchmark run needs API budget; after reviewer feedback.*
 - [ ] Abstention cases (missing or contradictory inputs, where the right answer is "cannot conclude").
 - [ ] Real-document cases: SEC EDGAR for 2 issuers and one Ind AS annual report (7.5, 7.14).
@@ -429,6 +536,30 @@ Do not tag, publish or announce until every item below is true; then ask the mai
 5. Import name, before the first PyPI release: `import lilavati` collides with PyPI's `lilavati` 1.0.0
    (Project-Leelavati, 2024, MIT) and with udgamlabs/lilavati (a 95M-parameter model, October 2026,
    installed from git). Keep it with a note, or rename to `lilavati_finance` while that is still cheap.
+
+### Papers and files to download by hand (added 2026-12-25)
+
+We read only official or openly licensed copies, and we do not get past paywalls, captchas or bot protection.
+These sources block an item; if you have legitimate access, save the file in the git-ignored `data/raw/` (it is
+never committed) and say which item it is for.
+
+| Source | Where | Unblocks | Why we could not read it |
+| :--- | :--- | :--- | :--- |
+| Kothari, S. P. and Warner, J. B., "Econometrics of event studies" (working paper; chapter in Eckbo (ed.), *Handbook of Corporate Finance: Empirical Corporate Finance*, vol. A, 2007) | SSRN abstract 608601 (free with an SSRN account) | timing item 5, event studies | SSRN returns 403 to automated access |
+| MacKinlay, A. C. (1997), "Event studies in economics and finance", *Journal of Economic Literature* 35(1), 13-39 | AEA (members) or JSTOR | timing item 5 (alternative to the above) | AEA members only; copies on course pages are unofficial |
+| Beneish, M. D. (1999), "The detection of earnings manipulation", *Financial Analysts Journal* 55(5), doi:10.2469/faj.v55.n5.2296 | CFA Institute (members) | Beneish slice 2 (neutralise or exclude undefined indices) | members only; the author's page returns 404 |
+| Treynor, J. and Mazuy, F. (1966), "Can mutual funds outguess the market?", *Harvard Business Review* 44 (July-August), 131-136 | HBR archive | timing item 1, to confirm the quadratic specification at its source (today taken from Henriksson and Merton) | HBR archive closed |
+| Nigrini's Benford tables and the AICPA audit sampling guide | publisher or AICPA | audit roles: Benford tests and monetary-unit sample sizes | not yet looked for an open copy |
+| Newey, W. K. and West, K. D. (1987), *Econometrica* 55, 703-708, doi:10.2307/1913610 (NBER technical working paper 55) | JSTOR or NBER | confirms the HAC formula at its source (today taken from Stata's manual) | NBER refused the automated download (403) |
+| Mack, T. (1993), the chain-ladder standard error (title and venue to verify) | to find | chain-ladder reserving | not yet looked for |
+
+### Pending decisions (added 2026-12-25)
+
+1. Latency (timing item 4): a CI job running `scripts/benchmark_latency.py` with a regression guard, or a stored
+   run in `results/` with its manifest entry? Either changes CI or the published evidence.
+2. Test-only dependencies: skfolio (to check purged K-fold and CPCV; licence first) and `chainladder` (to
+   cross-check chain-ladder reserving).
+3. The `tutorials` extra: matplotlib for charts; torch CPU-only, skipped in CI.
 
 ## Architecture RFC of 2026-12-10: decisions
 

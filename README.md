@@ -74,11 +74,11 @@ whether a balance sheet still balances, or whether a backtest used data publishe
 
 | You are | What Līlāvatī gives you today | Start here | Status |
 | :--- | :--- | :--- | :--- |
-| **Finance student or educator** | Runnable tutorials with exercises and instructor notes; a draft 12-week course; everything runs on free tiers or local models | [Tutorial 01](docs/tutorials/01_build_your_first_financial_agent.md), [course](docs/course/index.md) | ✅ all eleven tutorials at the tutorial standard, their code executed in CI (except steps that read a file the reader downloads by hand, in Tutorial 10) |
-| **Quantitative researcher or academic** | Līlāvatī-Bench with no-tool and tool arms; every model reply published with a manifest, bootstrap CIs and paired comparisons; reference-tested engines; the Deflated Sharpe Ratio, the probability of backtest overfitting and purged cross-validation for judging backtests | [Tutorial 06](docs/tutorials/06_analysing_and_publishing_results.md), [Tutorial 09](docs/tutorials/09_is_this_backtest_real.md), [results](results/ANALYSIS.md), [paper drafts](docs/papers/02_benchmark_paper.md) | 🟡 pilot-scale evidence (20 generated cases per model, one pass) |
-| **Credit, equity or risk analyst** | Bond analytics, Merton PD, covenant checks, Beneish and Altman scores, WACI and sustainability-linked bond checks; SEC EDGAR, 10-K and Ind AS connectors, and a reader for NSE's Integrated Filing (Indian listed companies); one-year three-statement scenarios from a filing's balance sheet | Tutorials [01](docs/tutorials/01_build_your_first_financial_agent.md), [03](docs/tutorials/03_forensic_accounting_and_adversarial_committee.md), [04](docs/tutorials/04_climate_risk_and_sustainable_portfolio.md), [08](docs/tutorials/08_real_10k_llm_vs_lilavati.md), [10](docs/tutorials/10_indian_company_from_exchange_filing.md), [11](docs/tutorials/11_scenario_agent_on_three_statements.md) | 🟡 engines validated; statement graph hand-checked, not yet checked against a reference; SEC XBRL extraction piloted on five companies' latest 10-Ks; 10-K PDF parser checked on one filing (Apple FY2026), Ind AS crosswalk on one company's annual results (Maruti Suzuki FY2026) |
+| **Finance student or educator** | Runnable tutorials with exercises and instructor notes; a draft 12-week course; everything runs on free tiers or local models | [Tutorial 01](docs/tutorials/01_build_your_first_financial_agent.md), [course](docs/course/index.md) | ✅ all fifteen tutorials at the tutorial standard, their code executed in CI (except steps that read a file the reader downloads by hand, in Tutorial 10) |
+| **Quantitative researcher or academic** | Līlāvatī-Bench with no-tool and tool arms; every model reply published with a manifest, bootstrap CIs and paired comparisons; reference-tested engines; the Deflated Sharpe Ratio, the probability of backtest overfitting and purged cross-validation for judging backtests; Treynor-Mazuy and Henriksson-Merton tests of a fund's market timing; OLS with robust and Newey-West standard errors and its diagnostics; a reviewer that names the faults in stored model answers | [Tutorial 06](docs/tutorials/06_analysing_and_publishing_results.md), [Tutorial 09](docs/tutorials/09_is_this_backtest_real.md), [timing tests](docs/timing.md), [Tutorial 15](docs/tutorials/15_is_this_coefficient_significant.md), [Tutorial 12](docs/tutorials/12_reviewing_model_answers.md), [results](results/ANALYSIS.md), [paper drafts](docs/papers/02_benchmark_paper.md) | 🟡 pilot-scale evidence (20 generated cases per model, one pass) |
+| **Credit, equity or risk analyst** | Bond analytics, Merton PD, covenant checks, XNPV and XIRR of dated cash flows, loan payments with DSCR, LLCR and debt yield, value at risk and expected shortfall with a Basel backtest, Beneish and Altman scores, WACI and sustainability-linked bond checks; SEC EDGAR, 10-K and Ind AS connectors, and a reader for NSE's Integrated Filing (Indian listed companies); one-year three-statement scenarios from a filing's balance sheet | Tutorials [01](docs/tutorials/01_build_your_first_financial_agent.md), [03](docs/tutorials/03_forensic_accounting_and_adversarial_committee.md), [04](docs/tutorials/04_climate_risk_and_sustainable_portfolio.md), [08](docs/tutorials/08_real_10k_llm_vs_lilavati.md), [10](docs/tutorials/10_indian_company_from_exchange_filing.md), [11](docs/tutorials/11_scenario_agent_on_three_statements.md), [13](docs/tutorials/13_checking_value_at_risk.md), [14](docs/tutorials/14_returns_on_dated_cash_flows.md) | 🟡 engines validated; statement graph hand-checked, not yet checked against a reference; SEC XBRL extraction piloted on five companies' latest 10-Ks; 10-K PDF parser checked on one filing (Apple FY2026), Ind AS crosswalk on one company's annual results (Maruti Suzuki FY2026) |
 | **AI or agent engineer** | Eight MCP servers; LangGraph, Google ADK and A2A examples; one client for OpenAI-compatible (incl. Groq, Ollama, vLLM), Gemini and Anthropic APIs; a tool-use evaluation harness | [Integrations](docs/integrations.md), [MCP setup](docs/mcp-setup.md), [Tutorial 07](docs/tutorials/07_tools_versus_mental_math.md), [Tutorial 11](docs/tutorials/11_scenario_agent_on_three_statements.md) (model proposes scenarios, code computes and checks) | ✅ live-tested on Gemini and Groq; Anthropic format-tested only |
-| **Model validation, audit or compliance** | Per-engine validation pages (reference, measured tolerance, bugs fixed); provenance on extracted values; Z3 accounting-identity checks; a reproducible evidence trail | [Numerical validation](docs/validation/index.md) | 🟡 statement graph checked against an independent ledger but no published example; connectors piloted ([connectors page](docs/validation/connectors.md)) |
+| **Model validation, audit or compliance** | Per-engine validation pages (reference, measured tolerance, bugs fixed); provenance on extracted values; Z3 accounting-identity checks; a reproducible evidence trail; review of model answers (wrong values, misread inputs, answers changed after the tool) with the corrected working; journal entries and trial balances checked in exact decimals; sales variances (price, mix, quantity, market share and size) to check a variance commentary | [Numerical validation](docs/validation/index.md), [Tutorial 12](docs/tutorials/12_reviewing_model_answers.md) | 🟡 statement graph checked against an independent ledger but no published example; connectors piloted ([connectors page](docs/validation/connectors.md)) |
 | **Open-source contributor** | Clear rules (developer skill, CONTRIBUTING), a roadmap with open items, small checkable tasks (one function plus a cited reference test) | [CONTRIBUTING](CONTRIBUTING.md), [roadmap](ROADMAP.md), [to-do](TODO.md) | ✅ |
 | **Enterprise platform team** | Typed Python APIs, local REST serving, Apache-2.0 | [SECURITY.md](SECURITY.md) | 🗺️ not yet enterprise-ready (see below) |
 
@@ -100,7 +100,7 @@ commercial software. Where it stands:
 
 ## 🎓 Learn: tutorials and a course
 
-Every feature comes with a tutorial (eleven so far): what it is for, runnable steps, the real mistakes it guards
+Every feature comes with a tutorial (fifteen so far): what it is for, runnable steps, the real mistakes it guards
 against, how to use it with Claude Code, and exercises.
 
 | Tutorial | You will learn to |
@@ -113,9 +113,13 @@ against, how to use it with Claude Code, and exercises.
 | [06 Analysing, publishing & citing results](docs/tutorials/06_analysing_and_publishing_results.md) | compute CIs, pair comparisons, publish evidence |
 | [07 Tools versus mental math](docs/tutorials/07_tools_versus_mental_math.md) | measure what tools change, on the same questions |
 | [08 A real 10-K, three ways](docs/tutorials/08_real_10k_llm_vs_lilavati.md) | get figures from SEC filings reliably across companies, and compare an LLM alone, an LLM with Līlāvatī, and Līlāvatī alone |
-| [09 Is this backtest real?](docs/tutorials/09_is_this_backtest_real.md) | deflate the best of many backtests (DSR), estimate the probability of backtest overfitting, and build purged cross-validation splits |
+| [09 Is this backtest real?](docs/tutorials/09_is_this_backtest_real.md) | deflate the best of many backtests (DSR), estimate the probability of backtest overfitting, build purged cross-validation splits, test whether a fund manager timed the market, check that a backtest used only figures public on its date, and catch signals that peek and same-bar fills |
 | [10 An Indian company from its exchange filing](docs/tutorials/10_indian_company_from_exchange_filing.md) | read NSE's Integrated Filing into the Ind AS crosswalk, check it against the printed statements, and cite every figure |
 | [11 What if demand falls? A scenario agent](docs/tutorials/11_scenario_agent_on_three_statements.md) | run a scenario agent on a 10-K, hand it a model's scenarios, and check its branches with a balance check that can fail |
+| [12 Reviewing a model's answer like a practitioner](docs/tutorials/12_reviewing_model_answers.md) | review stored model replies: recompute, name each fault (wrong value, misread input, answer changed after the tool) and write the corrected analysis with the working; review a model's journal entries and trial balance; check a model's variance commentary against exact sales variances |
+| [13 Checking a model's value at risk](docs/tutorials/13_checking_value_at_risk.md) | catch a VaR scaling error, compare historical and normal VaR and ES, backtest against the Basel traffic light, and price an option by Monte Carlo with a standard error |
+| [14 Returns and debt service](docs/tutorials/14_returns_on_dated_cash_flows.md) | compute XNPV and XIRR with a stated day count, catch a model that ignores the dates, handle cash flows with more than one IRR, and recompute and stress a loan's DSCR and LLCR |
+| [15 Is this coefficient significant?](docs/tutorials/15_is_this_coefficient_significant.md) | recompute a claimed t statistic, read the regression diagnostics, use Newey-West standard errors with the lags the design implies, and see how far to trust them |
 
 **For universities:** a draft one-semester course, [*AI in Finance: Harnessing LLMs, Correcting
 Their Mistakes*](docs/course/index.md), maps these tutorials to a 12-week schedule with labs,
@@ -185,6 +189,8 @@ Status legend: ✅ implemented and tested · 🟡 partial · 🗺️ planned (se
 | Area | Capability | Status | Module |
 | :--- | :--- | :---: | :--- |
 | **Fixed income & credit** | Bond price, Macaulay/modified duration, convexity, DV01; day counts (7 conventions) and compounding conversions | ✅ | `core/fixed_income.py`, `core/daycount.py` |
+| | Net present value and internal rate of return of dated cash flows (XNPV, XIRR), with the uniqueness of the IRR checked | ✅ (Excel's documented examples, exact arithmetic, NumPy polynomial roots) | `core/corporate_finance.py` |
+| | Loan payments and balances; debt service coverage (DSCR) against a minimum, compared exactly; debt yield, breakeven ratio and loan life coverage (LLCR) | ✅ (OTS Examination Handbook 2009 worked example; OCC and Saudi Central Bank definitions; exact amortisation schedules) | `core/corporate_finance.py` |
 | | Nelson-Siegel curve fit | ✅ | `core/fixed_income.py` |
 | | Merton structural default model | ✅ | `core/fixed_income.py` |
 | | Covenant checks (net leverage, interest coverage); smallest debt repayment meeting both, and checks over input ranges (Z3); multi-year covenant paths with linked interest and a cash sweep | ✅ | `core/invariants.py`, `core/covenant_paths.py` |
@@ -192,11 +198,14 @@ Status legend: ✅ implemented and tested · 🟡 partial · 🗺️ planned (se
 | **Econometrics** | ADF stationarity test | ✅ | `core/econometrics.py` |
 | | Engle-Granger cointegration + OU half-life | ✅ | `core/econometrics.py` |
 | | GARCH(p,q) volatility | ✅ | `core/econometrics.py` |
+| | Market-timing tests of a fund: Treynor-Mazuy and Henriksson-Merton regressions, and Henriksson-Merton's nonparametric test of observed forecasts | ✅ (Henriksson and Merton 1981: all 27 critical values of Tables II.1-II.3; exact OLS; simulated timers) | `core/market_timing.py` |
+| | OLS with heteroskedasticity-robust (HC0 to HC3) and Newey-West (HAC) standard errors and their assumptions; Durbin-Watson, Breusch-Godfrey, Breusch-Pagan and variance inflation factors | ✅ (Stata's printed results; exact arithmetic) | `core/regression.py` |
 | | KPSS / Phillips-Perron, Johansen/VECM, EGARCH, DCC-GARCH, regime switching | 🗺️ | n/a |
 | **Financial ML** | Fractional differentiation + minimal-d search | ✅ | `core/financial_ml.py` |
 | | Triple-barrier labeling | ✅ | `core/financial_ml.py` |
 | | Deflated Sharpe ratio, Probabilistic Sharpe ratio, probability of backtest overfitting (CSCV) | ✅ | `core/backtest_overfitting.py` |
 | | Purged and embargoed K-fold, combinatorial purged CV with backtest paths (tested against the definitions; not yet checked against a reference) | ✅ | `core/backtest_overfitting.py` |
+| | Walk-forward splits (expanding or rolling) with purged labels; a check that a signal does not change when later bars are removed; strategy returns lagged one bar (walk-forward equals scikit-learn's TimeSeriesSplit for one-bar labels; purging and the check tested against definitions, not yet checked against a reference) | ✅ | `core/backtest_timing.py` |
 | | Meta-labeling, information-driven bars | 🗺️ | n/a |
 | **Derivatives** | Black-Scholes price and Greeks, CRR American options, implied vol | ✅ | `core/derivatives.py` |
 | | SABR smile calibration, butterfly arbitrage check (Z3) | ✅ | `core/derivatives.py` |
@@ -205,11 +214,14 @@ Status legend: ✅ implemented and tested · 🟡 partial · 🗺️ planned (se
 | | Almgren-Chriss schedule (discrete, Almgren & Chriss 2000) | ✅ | `core/execution.py` |
 | | Black-Litterman (weights by CVXPY with Clarabel, solver status checked), hierarchical risk parity | ✅ (Idzorek 2004; López de Prado 2016, Exhibit 7) | `core/execution.py` |
 | | VPIN, TWAP/VWAP/POV | 🗺️ | n/a |
+| | Value at risk and expected shortfall (historical, normal, lognormal and Monte Carlo), Monte Carlo option prices with antithetic and control variates, Basel backtesting traffic light | ✅ (NumPy, SciPy, exact integrals; Black-Scholes; Basel Committee 1996, Tables 1 and 2) | `core/risk.py` |
 | **Sustainable finance** | WACI, carbon-tax stress test, SLB step-up covenant | ✅ | `core/sustainability.py` |
 | | Full NGFS scenario pathways | 🟡 enum only | `schemas/sustainability.py` |
 | **Verification & data** | Z3 three-statement invariants; diagnosis of which figures could be wrong when they fail | ✅ | `core/invariants.py` |
+| | Journal entries: each entry balanced, accounts known, one side per line; trial balance with abnormal balances; a reported trial balance compared account by account (exact decimals; checked against a hand-calculated example and exact arithmetic, no published example) | ✅ | `core/journal.py` |
+| | Sales variances: price, volume, mix and quantity, and market share and size, valued at standard contribution, profit or revenue and summing exactly to the change | ✅ (CPA Ireland 2024 worked example; definitions in exact arithmetic) | `core/variances.py` |
 | | Statement DAG with driver shocks | 🟡 not yet checked against a reference (hand-checked and against an independent double-entry ledger; no plug, so its balance check can fail) | `core/graph.py` |
-| | Bi-temporal DuckDB store, `CitationRef` provenance | ✅ | `core/temporal.py`, `core/provenance.py` |
+| | Bi-temporal DuckDB store (as-of queries, every restatement kept as a vintage) and look-ahead detection from the values used; `CitationRef` provenance (tested on a synthetic corpus; not yet checked against a reference) | ✅ | `core/temporal.py`, `core/provenance.py` |
 | | SEC EDGAR XBRL: filing-anchored extraction (5-company live pilot), 10-K PDF parser, Ind AS crosswalk (PDF parser and crosswalk each checked on one company) | ✅ | `connectors/` |
 | | NSE Integrated Filing (Financial) reader: an Ind AS company's exchange filing into the crosswalk, every figure cited (pilot on one filing, 26 of 28 printed items equal) | ✅ | `connectors/nse_integrated_filing.py` |
 | | Market data: OHLCV normalisation, curve fit from supplied yields | 🟡 no data fetching / FRED yet | `connectors/market_data.py` |
@@ -275,10 +287,10 @@ Līlāvatī separates the cognitive reasoning of LLMs from deterministic mathema
 
 1. **Zero LLM Arithmetic Policy (design goal):** Agents are designed so that calculated numbers originate from deterministic tools. Prompts require it and the integration examples check that answers quote tool outputs; no gate yet rejects a number in prose that no tool or source produced (proposed: [agent workflows](docs/agent-workflows.md), workflow 4).
 2. **`CitationRef` Provenance:** Every extracted line item carries a citation, `CitationRef(doc_hash, page, table_id, xbrl_tag)`: a SHA-256 of the source document, or for XBRL of the fact record SEC serves (XBRL facts have no page).
-3. **Bi-Temporal Point-in-Time Isolation:** Using DuckDB bi-temporal semantics, queries specify `valid_time` and `as_of_timestamp` to prevent look-ahead bias and restatement contamination.
+3. **Bi-Temporal Point-in-Time Isolation:** Using DuckDB bi-temporal semantics, queries specify `valid_time` and `as_of_timestamp` to limit look-ahead bias and restatement contamination, and `detect_look_ahead` checks the values an agent used against the vintages public on its date ([Timing tests](docs/timing.md)).
 4. **Z3 checks (`Suvarna` engine):** statement identities ($A = L + E$, the cash roll-forward) and no-arbitrage bounds are checked on the given numbers; when they fail, a diagnosis names the smallest sets of figures that could be wrong, and the agent re-checks those. Covenants are also checked over ranges and multi-year paths.
 
-The agents (what each does and does not do) are described in [docs/agents.md](docs/agents.md); new workflows built from these parts, one implemented and four designed, in [docs/agent-workflows.md](docs/agent-workflows.md).
+The agents (what each does and does not do) are described in [docs/agents.md](docs/agents.md); new workflows built from these parts, one implemented and four designed, in [docs/agent-workflows.md](docs/agent-workflows.md). The timing tests (market timing, look-ahead, signals that peek; latency and event studies planned) are summarised in [docs/timing.md](docs/timing.md).
 
 ---
 

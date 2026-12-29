@@ -68,6 +68,17 @@ ENGINES: tuple[Engine, ...] = (
            ("diagnose_accounting_identities", "find_minimum_debt_repayment", "check_covenants_over_ranges"),
            open_items="the debt-repayment model assumes interest proportional to debt; ranges are independent",
            readme_row="Covenant checks (net leverage, interest coverage); smallest"),
+    Engine("journal", "Journal entries and trial balance", "I", "core/journal.py",
+           "reference-checked", "validation/journal.md",
+           open_items="no published worked example used (the clearest is CC BY-NC-SA): checked against a "
+                      "hand-calculated example and the double-entry definitions in exact arithmetic; does not "
+                      "judge whether an entry records the right transaction",
+           readme_row="Journal entries: each entry balanced"),
+    Engine("variances", "Sales variances: price, volume, mix, quantity, market share and size", "I",
+           "core/variances.py", "reference-checked", "validation/variances.md",
+           open_items="sales variances only (no cost, mix-and-yield or planning variances); mix and quantity "
+                      "assume comparable units",
+           readme_row="Sales variances: price, volume, mix"),
     Engine("statement_graph", "Statement graph with driver shocks", "I", "core/graph.py",
            "not reference-checked", "validation/statement_graph.md",
            open_items="hand-checked and checked against an independent double-entry ledger; no published worked "
@@ -78,6 +89,12 @@ ENGINES: tuple[Engine, ...] = (
            "reference-checked", "validation/fixed_income.md", ("analyze_bond",),
            open_items="maturities off the coupon grid are rounded (#27)",
            readme_row="Bond price, Macaulay/modified duration"),
+    Engine("corporate_finance", "XNPV and XIRR of dated cash flows; loan payments, DSCR, debt yield and LLCR",
+           "II", "core/corporate_finance.py", "reference-checked", "validation/corporate_finance.md",
+           open_items="no periodic NPV/IRR or modified IRR; with several sign changes the IRR may not be unique "
+                      "and the function raises unless a bracket is given; no interest-only, balloon or sculpted "
+                      "repayment; the LLCR discount rate is the caller's",
+           readme_row="Net present value and internal rate of return of dated cash flows"),
     Engine("nelson_siegel", "Nelson-Siegel curve fit", "II", "core/fixed_income.py",
            "reference-checked", "validation/fixed_income.md", ("fit_yield_curve",),
            open_items="clearer error for an out-of-bounds start guess (#8)", readme_row="Nelson-Siegel curve fit"),
@@ -93,6 +110,16 @@ ENGINES: tuple[Engine, ...] = (
            "reference-checked", "validation/econometrics.md",
            ("analyze_stationarity", "analyze_cointegration", "fit_garch_volatility"),
            readme_row="ADF stationarity test"),
+    Engine("market_timing", "Market-timing tests: Treynor-Mazuy, Henriksson-Merton regression and nonparametric test",
+           "III", "core/market_timing.py", "reference-checked", "validation/market_timing.md",
+           open_items="Treynor and Mazuy (1966) not read (specification as Henriksson and Merton describe it); no "
+                      "multi-factor benchmark or conditional version",
+           readme_row="Market-timing tests of a fund"),
+    Engine("regression", "OLS with robust (HC0-HC3) and Newey-West standard errors; regression diagnostics", "III",
+           "core/regression.py", "reference-checked", "validation/regression.md",
+           open_items="HAC lags are the caller's choice and HAC still over-rejects with persistent series; no "
+                      "clustered errors; Newey and West (1987) not read (formula as Stata documents it)",
+           readme_row="OLS with heteroskedasticity-robust"),
     Engine("financial_ml", "Fractional differencing, minimal-d search, triple barrier", "IV",
            "core/financial_ml.py", "reference-checked", "validation/financial_ml.md",
            ("find_optimal_fractional_diff", "apply_triple_barrier_labels"),
@@ -106,12 +133,22 @@ ENGINES: tuple[Engine, ...] = (
            "core/backtest_overfitting.py", "not reference-checked", "validation/financial_ml.md",
            open_items="checked against the definitions, not yet against AFML's code or a reference library",
            readme_row="Purged and embargoed K-fold"),
+    Engine("backtest_timing", "Walk-forward splits with purging, signal causality check, lagged strategy returns",
+           "IV", "core/backtest_timing.py", "not reference-checked", "validation/financial_ml.md",
+           open_items="walk-forward splits equal scikit-learn's TimeSeriesSplit for one-bar labels; purging and "
+                      "the causality check are tested against definitions; the check samples bars",
+           readme_row="Walk-forward splits (expanding or rolling)"),
     Engine("derivatives", "Black-Scholes-Merton, Greeks, CRR, implied vol, SABR, butterfly check", "V",
            "core/derivatives.py", "reference-checked", "validation/derivatives.md",
            ("price_european_option", "price_american_option", "calculate_option_greeks",
             "calibrate_sabr_volatility_model", "check_butterfly_arbitrage"),
            open_items="American Greeks are European BSM Greeks; calendar arbitrage not checked",
            readme_row="Black-Scholes price and Greeks"),
+    Engine("market_risk", "Value at risk, expected shortfall, Monte Carlo option prices, Basel backtesting zones",
+           "VI", "core/risk.py", "reference-checked", "validation/risk.md",
+           open_items="single position or P&L series only (no covariance VaR); square-root-of-time scaling "
+                      "is left to the caller; no Kupiec or Christoffersen test",
+           readme_row="Value at risk and expected shortfall"),
     Engine("almgren_chriss", "Almgren-Chriss liquidation schedule", "VI", "core/execution.py",
            "reference-checked", "validation/execution.md", ("compute_almgren_chriss_liquidation_schedule",),
            readme_row="Almgren-Chriss schedule"),
@@ -135,9 +172,15 @@ ENGINES: tuple[Engine, ...] = (
             "evaluate_sustainability_linked_bond_covenant"),
            open_items="no published worked example: checked against the definitions in exact arithmetic",
            readme_row="WACI, carbon-tax stress test"),
+    Engine("temporal", "Bi-temporal store (as-of queries, vintages) and value-based look-ahead detection",
+           "Filings & agents", "core/temporal.py", "not reference-checked", "validation/temporal.md",
+           open_items="tested on a synthetic corpus and the definitions; no external reference applies; the "
+                      "benchmark's TPI still reads reported filing dates (value-based TPI waits for 7.15)",
+           readme_row="Bi-temporal DuckDB store"),
     Engine("forensics", "Beneish M-score, Altman Z-score", "Filings & agents", "agents/forensics.py",
            "reference-checked", "validation/forensics.md", ("compute_forensic_beneish_m_score",),
-           open_items="Beneish flags fast growers; four Beneish indices fall back to 1.0 silently"),
+           open_items="Beneish flags fast growers; four Beneish indices are set to 1.0 when undefined "
+                      "(each is named in neutralised_indices)"),
     Engine("committee", "Rule-based investment committee", "Filings & agents", "agents/committee.py",
            "rule-based", "validation/forensics.md", ("evaluate_investment_committee_memo",)),
     Engine("sec_xbrl", "SEC XBRL filing-anchored extraction and three-statement model", "Filings & agents",

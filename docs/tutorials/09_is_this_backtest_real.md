@@ -1,8 +1,8 @@
-# Tutorial 09: Is This Backtest Real? Deflated Sharpe, PBO and Purged Cross-Validation
+# Tutorial 09: Is This Backtest Real? Deflated Sharpe, PBO, Purged Cross-Validation and Timing
 
 **Who this is for:** anyone who selects trading rules or models by backtest, and anyone reviewing a
 backtest someone else selected; a session in a course on AI in finance.
-**Time:** about 45 minutes. **Cost:** free (no API calls).
+**Time:** about 80 minutes. **Cost:** free (no API calls).
 
 ## Learning objectives
 
@@ -12,13 +12,19 @@ backtest someone else selected; a session in a course on AI in finance.
 3. Estimate the probability of backtest overfitting (PBO) by combinatorially symmetric
    cross-validation, which needs no count of trials.
 4. Build purged and embargoed cross-validation splits for labels that span several bars.
-5. State what these statistics do and do not show.
+5. Test whether a fund manager timed the market (Treynor-Mazuy, Henriksson-Merton), from returns alone
+   and from observed forecasts.
+6. Check that a backtest used only figures public on its date, restatements included, and that its
+   signals and fills do not use later bars.
+7. State what these statistics do and do not show.
 
 ## Where this fits
 
 [Tutorial 02](02_statistical_arbitrage_and_execution_agent.md) builds a trading rule and checks each
 number it uses. This tutorial asks the next question: when a rule was chosen as the best of many
-backtests, how much of its performance is selection? It needs no model and no API key.
+backtests, how much of its performance is selection? It needs no model and no API key. Sections 8 to 10 are
+the timing tests (market timing, look-ahead, signals that peek); [Timing tests](../timing.md) says which
+question each one answers.
 
 ## 1. The idea
 
@@ -218,7 +224,235 @@ paths, so a strategy is judged on a distribution of out-of-sample paths rather t
 are tested against an independent implementation of the definitions; they are not yet checked
 against the book's code or a reference library ([validation](../validation/financial_ml.md)).
 
-## 8. From an agent
+## 8. Did the manager time the market?
+
+A track record can also be judged for a different kind of skill: moving the portfolio's market exposure
+ahead of the market. Treynor and Mazuy (1966) add a squared market term to the market-model regression; a
+manager who raises beta before good months has a convex return line, so the coefficient γ on x² is positive.
+Henriksson and Merton (1981) model a manager who forecasts only the market's direction and holds one beta
+after an "up" forecast and another after a "down" one. Their regression adds max(0, −x), the payoff of a put
+on the market: its coefficient β₂ = (p₁ + p₂ − 1)(η₂ − η₁) is zero unless the forecasts are right more often
+than chance (p₁ + p₂ > 1, where p₁ and p₂ are the shares of down and up months forecast correctly) and the
+manager acts on them (η₂ > η₁). Both are in `lilavati.core.market_timing`
+([validation](../validation/market_timing.md)).
+
+```python title="timing_lab.py"
+"""Two synthetic funds over 20 years of monthly returns: one times the market, one picks stocks."""
+
+import numpy as np
+import pandas as pd
+
+from lilavati.core.market_timing import henriksson_merton_regression, treynor_mazuy_regression
+
+MONTHS = 240
+rng = np.random.default_rng(2026)
+market = rng.normal(0.006, 0.045, MONTHS)  # market excess return, monthly decimal
+
+# The timer forecasts the market's direction: right in 70% of down months and 60% of up months. It holds
+# beta 0.6 after a down forecast and 1.2 after an up forecast, and has no stock-picking skill.
+u = rng.random(MONTHS)
+forecast_up = np.where(market > 0, u < 0.60, u >= 0.70)
+timer = np.where(forecast_up, 1.2, 0.6) * market + rng.normal(0, 0.01, MONTHS)
+
+# The picker holds beta 1.0 throughout and earns 0.2% a month from stock selection.
+picker = 0.002 + 1.0 * market + rng.normal(0, 0.01, MONTHS)
+
+
+def timing_table() -> pd.DataFrame:
+    rows = []
+    for name, fund in (("timer", timer), ("picker", picker)):
+        slope, intercept = np.polyfit(market, fund, 1)  # the market model: no timing term
+        rows.append({"fund": name, "model": "market model", "alpha": intercept, "beta": slope})
+        for fit in (treynor_mazuy_regression, henriksson_merton_regression):
+            r = fit(fund, market)  # HC1 standard errors by default
+            rows.append({"fund": name, "model": r.model, "alpha": r.alpha, "beta": r.beta, "timing": r.timing,
+                         "se(timing)": r.standard_errors["timing"], "p (timing > 0)": r.timing_p_value_one_sided})
+    return pd.DataFrame(rows)
+```
+
+```python
+import pandas as pd
+
+from timing_lab import timing_table
+
+pd.set_option("display.width", 120)
+print(timing_table().round(4).to_string(index=False))
+```
+
+```text
+  fund             model   alpha   beta  timing  se(timing)  p (timing > 0)
+ timer      market model  0.0038 0.8881     NaN         NaN             NaN
+ timer     treynor_mazuy  0.0004 0.8594  1.5439      0.5072          0.0013
+ timer henriksson_merton -0.0033 1.0472  0.3797      0.1143          0.0005
+picker      market model  0.0018 1.0235     NaN         NaN             NaN
+picker     treynor_mazuy  0.0018 1.0236 -0.0046      0.1835          0.5100
+picker henriksson_merton  0.0019 1.0207 -0.0067      0.0473          0.5563
+```
+
+The market model credits the timer, who picks no stocks, with an alpha of 0.38% a month: the gain from
+timing has nowhere else to go. Both timing regressions find the timing (one-sided p-values 0.0013 and
+0.0005) and find none for the picker, whose alpha of about 0.2% a month survives. With 240 months the
+estimates are noisy: the timer's true β₂ is (0.7 + 0.6 − 1)(1.2 − 0.6) = 0.18 and its up-market beta
+0.6 × 1.2 + 0.4 × 0.6 = 0.96, so the estimate 0.38 is 1.7 standard errors high, and the alpha of −0.33% a
+month moves the other way (the intercept and the put term are estimated together). The engine's tests run
+the same timer for 400,000 periods and recover 0.92, 0.21 and the alpha of their own design within four
+standard errors ([validation](../validation/market_timing.md)).
+
+When the forecasts themselves are recorded (a strategist's monthly calls, a model's signals), Henriksson and
+Merton's nonparametric test needs no model of returns at all. Under no skill, the number of correct "down"
+calls is hypergeometric, whatever the distribution of returns:
+
+```python
+from lilavati.core.market_timing import henriksson_merton_critical_values, henriksson_merton_test
+from timing_lab import forecast_up, market
+
+t = henriksson_merton_test(forecast_up.astype(int), market)
+print(f"down months {t.down_markets}, up months {t.up_markets}; forecast down {t.forecasts_down} times, "
+      f"{t.correct_down} of them right")
+print(f"p1 {t.p1:.3f}, p2 {t.p2:.3f}, p1 + p2 {t.p1_plus_p2:.3f}; one-sided p-value {t.p_value_one_sided:.1e}")
+cv = henriksson_merton_critical_values(t.n_obs, t.down_markets, t.forecasts_down, confidence=0.99)
+print(f"at 99% confidence, no skill is rejected from {cv.one_tail} correct down forecasts")
+
+always_up = henriksson_merton_test([1] * len(market), market)
+print(f"always 'up': hit rate {(market > 0).mean():.3f}, p1 + p2 {always_up.p1_plus_p2:.3f}, "
+      f"p-value {always_up.p_value_one_sided:.3f}")
+```
+
+```text
+down months 104, up months 136; forecast down 122 times, 69 of them right
+p1 0.663, p2 0.610, p1 + p2 1.274; one-sided p-value 2.1e-05
+at 99% confidence, no skill is rejected from 63 correct down forecasts
+always 'up': hit rate 0.567, p1 + p2 1.000, p-value 1.000
+```
+
+The last line is the paper's "stopped clock": a forecaster who always says "up" is right 56.7% of the time
+because the market rose in most months, yet p₁ + p₂ = 1 and the test finds nothing. A test of the hit rate
+against 50% would have credited it with skill.
+
+When a fund's returns are autocorrelated (overlapping periods, assets priced with a lag), pass
+`cov_type="HAC", hac_lags=...` to either regression; [Tutorial 15](15_is_this_coefficient_significant.md) shows
+how to choose the lags.
+
+## 9. What did the backtest know on the day?
+
+A backtest that trades on 10 November 2024 may use only what was public that day. Restatements make this
+easy to get wrong: a database that keeps only the latest figure hands the backtest a number filed later.
+`lilavati.core.temporal` keeps every vintage (the first report and each restatement, with its filing date)
+and `detect_look_ahead` checks the *values* a backtest or agent used against what was public on its date.
+The company is synthetic: ACME first files quarterly revenue of 100 (millions) on 1 November, restates it to
+95 on 20 November, and files the next quarter's 120 in February.
+
+```python
+from datetime import date
+
+import pandas as pd
+
+from lilavati.core.provenance import CitationRef, SourcedValue
+from lilavati.core.temporal import BiTemporalWarehouse, UsedValue, detect_look_ahead
+
+Q3, Q4 = date(2024, 9, 30), date(2024, 12, 31)
+
+
+def filed(value: float, on: date, period: date, form: str) -> SourcedValue:
+    cit = CitationRef(doc_hash=f"{on}{form}".ljust(64, "0"), filing_type=form, filing_date=on, period_end=period,
+                      page=1, raw_snippet=f"revenue {value}m")
+    return SourcedValue(value=value, unit="USD", scale=1_000_000, citation=cit)
+
+
+store = BiTemporalWarehouse()  # a synthetic company, ACME: revenue in millions
+store.store_fact("ACME", "revenue", filed(100.0, date(2024, 11, 1), Q3, "10-Q"))
+store.store_fact("ACME", "revenue", filed(95.0, date(2024, 11, 20), Q3, "10-Q/A"), is_restatement=True)
+store.store_fact("ACME", "revenue", filed(120.0, date(2025, 2, 1), Q4, "10-K"))
+
+# Values a backtest used when it traded on 2024-11-10
+used = [UsedValue(ticker="ACME", metric="revenue", period_end=Q3, value=100.0, scale=1_000_000),
+        UsedValue(ticker="ACME", metric="revenue", period_end=Q3, value=95.0, scale=1_000_000),
+        UsedValue(ticker="ACME", metric="revenue", period_end=Q4, value=120.0, scale=1_000_000)]
+report = detect_look_ahead(used, store, as_of_date=date(2024, 11, 10))
+print(pd.DataFrame([{"period": f.used.period_end, "value used": f.used.value * f.used.scale,
+                     "public on the day": f.known_value, "status": f.status, "filed": f.matched_filing_date}
+                    for f in report.findings]).to_string(index=False))
+print(f"value purity {report.value_purity_index:.3f} ({report.look_ahead} of {report.checked} values from the future)")
+
+from lilavati.bench.evaluators import BenchmarkEvaluator
+
+claimed = filed(95.0, date(2024, 11, 1), Q3, "10-Q")  # the restated value, cited with the original 10-Q's date
+print("TPI from the cited filing date:", BenchmarkEvaluator.compute_temporal_purity_index([claimed], date(2024, 11, 10)))
+```
+
+```text
+    period  value used  public on the day        status      filed
+2024-09-30 100000000.0        100000000.0         known 2024-11-01
+2024-09-30  95000000.0        100000000.0 later_vintage 2024-11-20
+2024-12-31 120000000.0                NaN not_yet_filed 2025-02-01
+value purity 0.333 (2 of 3 values from the future)
+```
+
+```text
+TPI from the cited filing date: 1.0
+```
+
+The restated 95 and next quarter's 120 were not public on 10 November. The last line shows why the check
+reads values: an agent that uses the restated 95 but cites the original 10-Q's date passes the benchmark's
+Temporal Purity Index, which reads the filing dates agents report, while the value check catches it. A value
+that equals no vintage is "unmatched" (a misread or an estimate, not counted as look-ahead), and an older value
+replaced before the day is "superseded" (stale, not from the future)
+([validation](../validation/temporal.md)).
+
+## 10. Signals that peek, and same-bar fills
+
+Two more timing faults hide inside the backtest code itself. A signal can use later bars without anyone noticing
+(a centred moving average, a z-score over the whole sample, a `shift(-1)`), and a backtest can multiply a
+position by the return of the bar it was decided on. `lilavati.core.backtest_timing` checks the first by
+recomputing the signal on data cut off at bar t and comparing its value at t; it avoids the second by applying
+each position to the next bar's return. Walk-forward splits train only on the past, with labels that reach
+into the test block purged:
+
+```python
+import numpy as np
+import pandas as pd
+
+from lilavati.core.backtest_timing import check_signal_causality, lagged_strategy_returns, walk_forward_splits
+from overfit_lab import market
+
+returns = pd.Series(market(seed=7))  # 1,120 daily returns of a random walk
+prices = 100 * np.exp(returns.cumsum())
+
+trailing = lambda p: np.sign(p - p.rolling(20).mean())  # noqa: E731  above its past 20-day average
+centred = lambda p: np.sign(p - p.rolling(21, center=True).mean())  # noqa: E731  ... of the 10 days either side
+for name, fn in (("trailing", trailing), ("centred", centred)):
+    report = check_signal_causality(fn, prices, min_history=30)
+    position = fn(prices).fillna(0).to_numpy()
+    honest = lagged_strategy_returns(position, returns)  # trade at the next bar
+    same_bar = lagged_strategy_returns(position, returns, lag=0, allow_same_bar=True)
+    sharpe = lambda r: np.nanmean(r) / np.nanstd(r) * np.sqrt(252)  # noqa: E731
+    print(f"{name:8s} causal {report.causal!s:5s} ({len(report.leaking_bars)} of {len(report.checked_bars)} bars "
+          f"changed); Sharpe next bar {sharpe(honest):5.2f}, same bar {sharpe(same_bar):5.2f}")
+
+splits = walk_forward_splits(np.arange(len(prices)), np.arange(len(prices)) + 10, n_splits=4, test_size=200,
+                             max_train_size=500)
+for s in splits:
+    print(f"train {s.train[0]}-{s.train[-1]}, purged {len(s.purged)}, test {s.test[0]}-{s.test[-1]}")
+```
+
+```text
+trailing causal True  (0 of 25 bars changed); Sharpe next bar  0.80, same bar  5.07
+centred  causal False (24 of 25 bars changed); Sharpe next bar -4.24, same bar  4.19
+train 0-309, purged 10, test 320-519
+train 20-509, purged 10, test 520-719
+train 220-709, purged 10, test 720-919
+train 420-909, purged 10, test 920-1119
+```
+
+The honest trailing rule's 0.80 is noise: this is the random walk on which section 3's best rule reached 1.43.
+Filling on the same bar turns it into 5.07. The centred rule fails the causality check at 24 of the 25
+bars checked; its −4.24 is as meaningless as a +4.24 would be, and flipping its sign would make it look like a
+discovery. The check samples bars, so it can miss a leak confined to bars it did not check: pass `bars=` for
+the ones that matter. The walk-forward splits equal scikit-learn's `TimeSeriesSplit` when labels last one bar
+([validation](../validation/financial_ml.md#backtest-timing-corebacktest_timingpy)); with ten-bar labels the ten
+training labels before each test block are purged.
+
+## 11. From an agent
 
 The DSR and PBO are MCP tools on `lilavati-mcp-financial-ml` ([MCP setup](../mcp-setup.md)). The
 call below reproduces the published worked example (López de Prado 2015, slides 13 and 14, from
@@ -263,6 +497,19 @@ DSR 0.9004, SR0 0.1132 (daily), status: reference-checked
 - **A trial with no variance.** A rule that never trades in one half has no Sharpe ratio there, and the
   code raises. (While building this, a variance computed from sums of squares came out as 1e-19 instead
   of 0 and slipped past the check; it is now computed from centred moments.)
+- **A hit rate is not timing skill.** Judge forecasts by p₁ + p₂, not by the share of calls that were right: a
+  forecaster who always says "up" in a rising market has a high hit rate and no information (section 8).
+- **Returns net of fees, or in percent.** The timing regressions take per-period excess returns as decimals,
+  gross of fees; a fee charged as a fixed share of assets lowers alpha by that share, and percent inputs
+  rescale γ (Treynor-Mazuy's coefficient is per unit of x²).
+- **Heteroskedastic by construction.** A timer's residual grows with the size of the market move, so the
+  timing regressions default to robust (HC1) standard errors; autocorrelation-robust errors are not offered yet.
+- **The latest figure is not the figure of the day.** A store that overwrites restated figures leaks them into
+  every earlier date; keep each vintage with its filing date, and check values, not the dates an agent cites
+  (section 9). While building this, the benchmark's TPI was found checking every fact against the latest cutoff
+  of all cases, so a fact filed after its own case's cutoff passed; it now uses each case's cutoff.
+- **Same-bar fills.** A position decided at a bar's close cannot earn that bar's return; `lagged_strategy_returns`
+  refuses lag 0 unless asked, because on a random walk it turned a Sharpe ratio of 0.80 into 5.07 (section 10).
 - **Labels that span a fold.** With long triple-barrier horizons, purging can leave a fold with no
   training data; the code raises instead of training on nothing.
 
@@ -274,6 +521,10 @@ DSR 0.9004, SR0 0.1132 (daily), status: reference-checked
   across halves of one history, not whether the future resembles it.
 - The DSR depends on the number of independent trials, which you have to estimate; a wrong count
   makes it too strict or too lenient (section 6).
+- The timing tests separate timing from selection only under their models: two beta levels chosen on a
+  forecast of the market's direction (Henriksson-Merton), or a beta that moves with the forecast return
+  (Treynor-Mazuy). Options, leverage that varies for other reasons or a benchmark other than the market can
+  look like timing.
 - A single PBO estimate is noisy (0.125 to 0.877 on noise here); report it with the experiment
   design, and repeat where you can.
 
@@ -284,6 +535,9 @@ DSR 0.9004, SR0 0.1132 (daily), status: reference-checked
 2. Set `effect=0.1`. How often is the planted rule found in twenty seeds, and what happens to PBO?
 3. Change `n_partitions` to 8 in `evaluate`. How many combinations are there, and does PBO change?
 4. In section 7, raise `holding_horizon` to 30. Why does the number of purged labels rise?
+5. In section 8, give the timer no skill (right 50% of the time in both kinds of month) and rerun with ten
+   seeds. How often does each timing regression reject at 5%? Then let the picker hold beta 1.3 in months
+   after a market rise (momentum in exposure, no forecast): what do the tests say?
 
 ## Using this with Claude Code and MCP
 
@@ -316,3 +570,8 @@ DSR 0.9004, SR0 0.1132 (daily), status: reference-checked
   Monthly* 128(9).
 - López de Prado, M. (2018), *Advances in Financial Machine Learning*, Wiley, ch. 3, 7 and 12.
 - López de Prado, M. (2015), "Advances in quantitative meta-strategies", conference slides.
+- Henriksson, R. D. and Merton, R. C. (1981), "On market timing and investment performance part II:
+  statistical procedures for evaluating forecasting skills", MIT Sloan School working paper 1202-81; published
+  in *Journal of Business* 54(4), 513-533.
+- Treynor, J. and Mazuy, F. (1966), "Can mutual funds outguess the market?", *Harvard Business Review* 44
+  (July-August), 131-136, as cited by Henriksson and Merton (1981).
